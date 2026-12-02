@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ruleta de Presentaciones</title>
+<style>
+*{box-sizing:border-box;font-family:Arial,sans-serif}
+body{margin:0;min-height:100vh;padding:18px;background:linear-gradient(135deg,#ff4fa3,#8054ff 48%,#24c6dc);color:#28233b}
+.card{max-width:560px;margin:18px auto;background:#fff;border:5px solid #ffe45e;border-radius:28px;padding:22px 20px;box-shadow:0 12px 35px #29105a55;text-align:center}
+h1{font-size:clamp(22px,5vw,30px);margin:5px 0;color:#7437c8;text-shadow:1px 2px #ffe45e}
+.subtitle{font-weight:bold;color:#655b7b;margin:8px 0 15px}
+.badges{display:flex;justify-content:center;gap:8px;flex-wrap:wrap;margin:12px 0}
+.badge{padding:7px 12px;border-radius:20px;color:#34264d;font-weight:bold;font-size:12px}
+.badge:nth-child(1){background:#ffe45e}.badge:nth-child(2){background:#9df3df}.badge:nth-child(3){background:#ffc2e2}
+#wheelWrap{width:min(78vw,310px);margin:10px auto 0;position:relative}
+#wheel{width:100%;aspect-ratio:1;border-radius:50%;border:9px solid #34264d;box-shadow:0 5px 0 #ffb52e,0 10px 18px #34264d44;position:relative;overflow:hidden;
+background:conic-gradient(#ff5c8a 0deg 30deg,#ffd84d 30deg 60deg,#42d6bd 60deg 90deg,#8d6bff 90deg 120deg,#ff914d 120deg 150deg,#55a8ff 150deg 180deg,#ff5c8a 180deg 210deg,#ffd84d 210deg 240deg,#42d6bd 240deg 270deg,#8d6bff 270deg 300deg,#ff914d 300deg 330deg,#55a8ff 330deg 360deg);
+transition:transform 3.2s cubic-bezier(.12,.75,.15,1)}
+#wheel:after{content:"🎡";position:absolute;inset:40%;border-radius:50%;background:#fff;border:5px solid #34264d;display:grid;place-items:center;font-size:clamp(22px,7vw,34px)}
+#wheelLabels{position:absolute;inset:0;pointer-events:none}
+.wlabel{position:absolute;left:50%;top:50%;font-weight:900;font-size:15px;color:#34264d;text-shadow:0 1px 2px #fff;transform-origin:0 0}
+#pointer{font-size:35px;line-height:28px;color:#ff3d78;text-shadow:1px 2px #34264d;position:relative;z-index:2}
+#score{font-size:14px;font-weight:bold;color:#51466a;background:#f4efff;border-radius:15px;padding:12px;margin:18px 0}
+button{border:0;border-radius:18px;padding:14px 20px;font-size:16px;font-weight:800;cursor:pointer;box-shadow:0 4px 0 #34264d33;transition:transform .15s}
+button:active{transform:translateY(2px);box-shadow:0 2px 0 #34264d33}
+#spinBtn,.primary{width:100%;color:#34264d;background:linear-gradient(90deg,#ffe45e,#ff9f43)}
+button:disabled{opacity:.6;cursor:not-allowed}
+#questionBox{display:none;text-align:left;margin-top:20px;background:#fff8fd;border:2px dashed #ff85bd;border-radius:18px;padding:15px}
+#qTitle{font-size:18px;line-height:1.4;color:#6033a5;margin:0 0 12px}
+.opt{display:block;width:100%;text-align:left;background:#f1edff;border:2px solid #ded3ff;padding:12px;border-radius:13px;margin:9px 0;color:#34264d;box-shadow:none;font-size:15px}
+.opt.correct{background:#d9fff0;border-color:#20b886;color:#126c50}
+.opt.wrong{background:#ffe0e8;border-color:#ef476f;color:#9e1d43}
+#feedback{font-weight:bold;text-align:center;margin:12px 0;font-size:16px;min-height:22px}
+#nextBtn{display:none;width:100%;background:#8d6bff;color:white}
+#final{display:none}
+#finalScore{font-size:clamp(27px,7vw,38px);color:#7437c8;margin:15px 0}
+.bar{height:22px;background:#eee;border-radius:20px;overflow:hidden;margin:15px 0}
+#barFill{height:100%;width:0;background:linear-gradient(90deg,#42d6bd,#ffe45e,#ff5c8a);transition:width .6s}
+#detail{line-height:1.7;color:#51466a}
+.small{font-size:12px;color:#766c8c;margin-top:14px}
+</style>
+</head>
+<body>
+<div class="card" id="game">
+  <h1>🎡 ¡RULETA DE PRESENTACIONES! 🎉</h1>
+  <p class="subtitle">Temas 7, 8, 9 y 10 · ¡Gira, responde y suma puntos!</p>
+  <div class="badges"><span class="badge">⭐ 10 puntos por acierto</span><span class="badge">🎯 10 rondas</span><span class="badge">🏆 100 puntos máximos</span></div>
+  <div id="pointer">▼</div>
+  <div id="wheelWrap"><div id="wheel"><div id="wheelLabels"></div></div></div>
+  <div id="score">Pregunta: 0 / 10 &nbsp;|&nbsp; Aciertos: 0 &nbsp;|&nbsp; Puntos: 0</div>
+  <button id="spinBtn" onclick="spin()">🎡 ¡GIRAR RULETA!</button>
+  <div id="questionBox">
+    <h2 id="qTitle"></h2>
+    <div id="options"></div>
+    <div id="feedback" aria-live="polite"></div>
+    <button id="nextBtn" onclick="nextQ()">Siguiente pregunta ➡️</button>
+  </div>
+  <p class="small">Hay 12 preguntas disponibles. En cada partida se seleccionan 10 al azar, sin repetir.</p>
+</div>
+
+<div class="card" id="final">
+  <h1>🏆 ¡RESULTADO FINAL!</h1>
+  <h2 id="finalScore"></h2>
+  <p id="finalMsg"></p>
+  <div class="bar"><div id="barFill"></div></div>
+  <p id="detail"></p>
+  <button class="primary" onclick="location.reload()">🔄 JUGAR OTRA VEZ</button>
+</div>
+
+<script>
+const questions=[
+ {q:"7.1 ¿Qué es un esquema?",o:["Ordenar ideas antes de hacer diapositivas","Ponerle música a la presentación","Cambiar el color de fondo"],a:0},
+ {q:"7.2 ¿Cuál es la regla 6x6?",o:["Máximo 6 líneas y 6 palabras por línea","6 imágenes por diapositiva","6 minutos de exposición"],a:0},
+ {q:"8.1 ¿Qué es una plantilla?",o:["Un diseño ya hecho con fondo, colores y letra","Un gráfico de barras","Un video de YouTube"],a:0},
+ {q:"8.2 ¿Cuántos colores máximo se recomiendan?",o:["2 o 3 colores","10 colores","1 solo color negro"],a:0},
+ {q:"8.3 ¿Para qué sirven los objetos?",o:["Para señalar, separar ideas y hacer diagramas","Para poner música","Para borrar diapositivas"],a:0},
+ {q:"9.1 ¿Cuál es un software para presentaciones?",o:["PowerPoint","WordPad","Calculadora"],a:0},
+ {q:"9.2 ¿Qué gráfico se usa para porcentajes?",o:["Gráfico de pastel / circular","Gráfico de líneas","Gráfico de barras"],a:0},
+ {q:"9.2 ¿Qué gráfico se usa para comparar?",o:["Gráfico de barras","Gráfico de pastel","Gráfico de mapa"],a:0},
+ {q:"10.1 ¿Qué es la presentación de diapositivas?",o:["Mostrar en pantalla completa una a la vez","Escribir el texto en Word","Imprimir el esquema"],a:0},
+ {q:"10.2 ¿Qué es multimedia?",o:["Combinar texto + imagen + audio + video","Solo usar texto","Solo usar color negro"],a:0},
+ {q:"10.1 ¿Qué es una transición?",o:["El efecto al cambiar de una diapositiva a otra","El sonido del teclado","El color de la letra"],a:0},
+ {q:"7.2 ¿Qué tamaño mínimo de letra se recomienda?",o:["24 puntos","8 puntos","12 puntos"],a:0}
+];
+
+let used=[],current=null,correctCount=0,total=0,points=0,spinning=false,answered=false;
+const wheel=document.getElementById("wheel");
+function makeLabels(){
+ const labels=document.getElementById("wheelLabels");
+ for(let i=0;i<12;i++){
+   const s=document.createElement("span");
+   s.className="wlabel";s.textContent=i+1;
+   const angle=i*30+15;
+   s.style.transform=`rotate(${angle}deg) translate(0,-${Math.min(310,document.getElementById("wheel").clientWidth)*.36}px) rotate(-${angle}deg)`;
+   labels.appendChild(s);
+ }
+}
+makeLabels();
+window.addEventListener("resize",()=>{document.getElementById("wheelLabels").innerHTML="";makeLabels()});
+
+function spin(){
+ if(spinning||total>=10)return;
+ spinning=true;
+ const deg=Math.floor(Math.random()*360)+1800;
+ wheel.style.transform=`rotate(${deg}deg)`;
+ const btn=document.getElementById("spinBtn");
+ btn.disabled=true;btn.textContent="✨ ¡LA RULETA ESTÁ GIRANDO!";
+ setTimeout(showQuestion,3250);
+}
+function showQuestion(){
+ const available=questions.map((q,i)=>i).filter(i=>!used.includes(i));
+ if(available.length===0||total>=10){showFinal();return}
+ const idx=available[Math.floor(Math.random()*available.length)];
+ used.push(idx);current=questions[idx];total++;answered=false;
+ document.getElementById("questionBox").style.display="block";
+ document.getElementById("qTitle").textContent=`Pregunta ${total}: ${current.q}`;
+ const opts=current.o.map((t,i)=>({text:t,correct:i===current.a}));
+ for(let i=opts.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[opts[i],opts[j]]=[opts[j],opts[i]]}
+ const box=document.getElementById("options");box.innerHTML="";
+ opts.forEach((op,i)=>{
+   const b=document.createElement("button");b.className="opt";
+   b.textContent=`${String.fromCharCode(65+i)}. ${op.text}`;
+   b.dataset.correct=op.correct?"true":"false";
+   b.addEventListener("click",()=>answer(b,op.correct));box.appendChild(b);
+ });
+ document.getElementById("feedback").textContent="";
+ document.getElementById("nextBtn").style.display="none";
+ document.getElementById("spinBtn").style.display="none";
+ updateScore();
+}
+function answer(btn,isCorrect){
+ if(answered)return;answered=true;
+ const all=document.querySelectorAll(".opt");all.forEach(b=>b.disabled=true);
+ if(isCorrect){
+   btn.classList.add("correct");
+   document.getElementById("feedback").textContent="🎉 ¡CORRECTA! +10 puntos";
+   document.getElementById("feedback").style.color="#16845f";
+   correctCount++;points+=10;
+ }else{
+   btn.classList.add("wrong");
+   document.getElementById("feedback").textContent="💡 ¡No te preocupes! La respuesta correcta está en verde.";
+   document.getElementById("feedback").style.color="#d63362";
+   all.forEach(b=>{if(b.dataset.correct==="true")b.classList.add("correct")});
+ }
+ updateScore();document.getElementById("nextBtn").style.display="block";
+}
+function nextQ(){
+ document.getElementById("questionBox").style.display="none";
+ if(total>=10){showFinal();return}
+ const btn=document.getElementById("spinBtn");
+ btn.style.display="block";btn.disabled=false;btn.textContent="🎡 ¡GIRAR DE NUEVO!";
+ spinning=false;
+}
+function updateScore(){
+ document.getElementById("score").textContent=`Pregunta: ${total} / 10  |  Aciertos: ${correctCount}  |  Puntos: ${points}`;
+}
+function showFinal(){
+ document.getElementById("game").style.display="none";
+ document.getElementById("final").style.display="block";
+ const pct=correctCount*10;
+ document.getElementById("finalScore").textContent=`${points} / 100 puntos · ${pct}%`;
+ document.getElementById("barFill").style.width=pct+"%";
+ let msg=pct>=90?"🏆 ¡EXCELENTE! Dominas muy bien los temas.":pct>=70?"👏 ¡MUY BIEN! Solo necesitas repasar algunos detalles.":pct>=50?"😊 ¡Vas avanzando! Sigue practicando.":"📚 ¡A seguir estudiando! Cada intento ayuda a aprender.";
+ document.getElementById("finalMsg").textContent=msg;
+ document.getElementById("detail").textContent=`Aciertos: ${correctCount} de 10 · Errores: ${10-correctCount} · Calificación: ${pct}%`;
+}
+</script>
+</body>
+</html>
